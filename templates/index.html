@@ -1,0 +1,1585 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Private GA4 Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/charts/loader.js"></script>
+    <style>
+        :root {
+            --bg: #07111d;
+            --card: #0e1b2b;
+            --card-strong: #132336;
+            --text: #edf4fd;
+            --muted: #97aac4;
+            --line: #54a8ff;
+            --line-fill: rgba(84, 168, 255, 0.2);
+            --line-combined: #2ed3b7;
+            --line-combined-fill: rgba(46, 211, 183, 0.18);
+            --border: #223449;
+            --soft: #152639;
+            --shadow: rgba(0, 0, 0, 0.34);
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(84, 168, 255, 0.18), transparent 30%),
+                radial-gradient(circle at top right, rgba(46, 211, 183, 0.12), transparent 24%),
+                linear-gradient(180deg, #050c15 0%, var(--bg) 100%);
+            color: var(--text);
+            padding: 32px 16px 48px;
+        }
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+        h1 {
+            margin: 0 0 8px;
+            letter-spacing: 0.2px;
+        }
+        .muted {
+            color: var(--muted);
+            margin: 0 0 20px;
+        }
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .stamp {
+            color: var(--muted);
+            font-size: 0.84rem;
+            line-height: 1.35;
+            white-space: pre-line;
+        }
+        .btn-refresh {
+            border: 1px solid #325175;
+            background: linear-gradient(180deg, #12263d 0%, #0d1d30 100%);
+            color: #dcecff;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 7px 11px;
+            cursor: pointer;
+        }
+        .btn-refresh:disabled {
+            opacity: 0.65;
+            cursor: default;
+        }
+        .top-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .geo-card {
+            background: linear-gradient(160deg, #112033 0%, #0b1625 100%);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 14px;
+            box-shadow: 0 10px 22px var(--shadow);
+        }
+        .geo-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .geo-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        .geo-note {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.78rem;
+            line-height: 1.4;
+            max-width: 620px;
+        }
+        .geo-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .geo-label {
+            color: var(--muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .geo-select {
+            appearance: none;
+            border: 1px solid #33557b;
+            background: linear-gradient(180deg, #112438 0%, #0b1828 100%);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font: inherit;
+            min-width: 180px;
+        }
+        .geo-map {
+            min-height: 340px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background:
+                radial-gradient(circle at top left, rgba(84, 168, 255, 0.12), transparent 24%),
+                linear-gradient(180deg, #0a1422 0%, #0d1828 100%);
+            overflow: hidden;
+        }
+        .geo-country-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .geo-country-card {
+            background: linear-gradient(180deg, #14263b 0%, #0e1b2b 100%);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .geo-country-name {
+            color: var(--muted);
+            font-size: 0.76rem;
+            margin-bottom: 5px;
+        }
+        .geo-country-value {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        .geo-empty {
+            min-height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.84rem;
+            padding: 18px;
+        }
+        .summary-item {
+            background: var(--card);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            padding: 12px;
+        }
+        .summary-label {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .summary-value {
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+        .dash-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 2px 0 14px;
+        }
+        .dash-btn {
+            border: 1px solid #325175;
+            background: linear-gradient(180deg, #112438 0%, #0b1828 100%);
+            color: #dcecff;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 7px 11px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .dash-btn:hover {
+            background: linear-gradient(180deg, #17314d 0%, #102338 100%);
+        }
+        .detail-section {
+            margin-top: 10px;
+        }
+        .section-toggle {
+            width: 100%;
+            border: 1px solid var(--border);
+            background: linear-gradient(180deg, #122034 0%, #0d1a2a 100%);
+            color: var(--text);
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            text-align: left;
+        }
+        .toggle-state {
+            color: #8ec7ff;
+            font-size: 0.76rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .section-content {
+            overflow: hidden;
+            max-height: 9000px;
+            opacity: 1;
+            transition: max-height 180ms ease, opacity 180ms ease;
+        }
+        .section-content.is-collapsed {
+            max-height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .section-content > .issue-list,
+        .section-content > #charts {
+            margin-top: 10px;
+        }
+        .section-title {
+            margin: 22px 0 10px;
+            font-size: 0.96rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .snapshot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .snapshot-card {
+            background: linear-gradient(160deg, #122136 0%, #0c1726 100%);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 10px 22px var(--shadow);
+        }
+        .site-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            min-height: 28px;
+        }
+        .site-name {
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1.2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .logo-wrap {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: var(--soft);
+            border: 1px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .logo-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .logo-fallback {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #d7e9ff;
+            letter-spacing: 0.02em;
+        }
+        .snapshot-kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .kpi {
+            background: linear-gradient(180deg, #16273c 0%, #101d2d 100%);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px;
+        }
+        .kpi-label {
+            display: block;
+            color: var(--muted);
+            font-size: 0.68rem;
+            margin-bottom: 2px;
+        }
+        .kpi-value {
+            font-size: 0.92rem;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+        .trend-line {
+            font-size: 0.75rem;
+            margin-top: 2px;
+            color: var(--muted);
+        }
+        .seo-line {
+            font-size: 0.72rem;
+            margin-top: 4px;
+            color: #a5bed8;
+            line-height: 1.35;
+        }
+        .snapshot-footer {
+            margin-top: 8px;
+            display: flex;
+            justify-content: center;
+        }
+        .link-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .sparkline {
+            width: 100%;
+            height: 52px !important;
+            max-height: 52px !important;
+        }
+        .chart-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 20px var(--shadow);
+        }
+        .chart-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .chart-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .chart-title h2 {
+            margin: 0;
+            font-size: 1rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .chart-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex-shrink: 0;
+        }
+        .chart-meta {
+            font-size: 0.78rem;
+            color: var(--muted);
+            white-space: normal;
+            line-height: 1.35;
+            text-align: right;
+            max-width: 640px;
+        }
+        .chart-footer {
+            margin-top: 12px;
+            display: flex;
+            justify-content: center;
+        }
+        .ga-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.76rem;
+            line-height: 1;
+            color: #dcebff;
+            background: linear-gradient(180deg, #153150 0%, #10243b 100%);
+            border: 1px solid #33557b;
+            border-radius: 999px;
+            padding: 7px 12px;
+            text-decoration: none;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+            transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+        }
+        .ga-link:hover {
+            background: linear-gradient(180deg, #1a3d63 0%, #13304d 100%);
+            border-color: #4b79a8;
+            transform: translateY(-1px);
+        }
+        .detail-link-btn {
+            font-family: inherit;
+            cursor: pointer;
+        }
+        .issue-list {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .issue-card {
+            background: #101a28;
+            border: 1px solid var(--border);
+            border-left: 5px solid #9fb3c8;
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .issue-card.alert {
+            background: #2b1218;
+            border-color: #6c2930;
+            border-left-color: #d1242f !important;
+        }
+        .issue-card.high {
+            border-left-color: #d64545;
+        }
+        .issue-card.medium {
+            border-left-color: #cc8a00;
+        }
+        .issue-card.low {
+            border-left-color: #2f9e44;
+        }
+        .issue-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 3px;
+        }
+        .issue-domain {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #ffb2bc;
+        }
+        .issue-meta {
+            font-size: 0.75rem;
+            color: #f08a96;
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+        .issue-pill-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+        }
+        .issue-alert-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            padding: 4px 9px;
+            font-size: 0.68rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            font-weight: 800;
+            background: #c71526;
+            color: #ffffff;
+            border: 1px solid #a00f1e;
+        }
+        .issue-badge {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border-radius: 999px;
+            border: 1px solid #42546a;
+            padding: 4px 8px;
+            white-space: nowrap;
+        }
+        .issue-badge.high {
+            color: #ffb4b4;
+            border-color: #7a3333;
+            background: #3a1616;
+        }
+        .issue-badge.medium {
+            color: #ffd58f;
+            border-color: #81612f;
+            background: #352711;
+        }
+        .issue-badge.low {
+            color: #9fe6ae;
+            border-color: #2f6940;
+            background: #13281a;
+        }
+        .issue-text {
+            font-size: 0.8rem;
+            color: #f4a0aa;
+            line-height: 1.35;
+            font-weight: 700;
+        }
+        .issue-fix {
+            font-size: 0.79rem;
+            color: #ffbec6;
+            margin-top: 4px;
+            line-height: 1.35;
+            font-weight: 700;
+        }
+        .issue-text strong,
+        .issue-fix strong {
+            color: #ffd0d5;
+        }
+        .issue-empty {
+            background: #101b2b;
+            border: 1px dashed #36506d;
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: #9fb6cf;
+            font-size: 0.82rem;
+        }
+        .issue-links {
+            margin-top: 8px;
+            justify-content: flex-start;
+        }
+        .error {
+            color: #ffd0d5;
+            background: #2b1218;
+            border: 1px solid #6c2930;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 16px;
+            white-space: pre-wrap;
+            font-weight: 700;
+        }
+        @media (max-width: 540px) {
+            .geo-map {
+                min-height: 260px;
+            }
+            .geo-controls {
+                justify-content: flex-start;
+            }
+            .geo-select {
+                width: 100%;
+            }
+            .snapshot-grid {
+                grid-template-columns: 1fr;
+            }
+            .chart-head {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .chart-right {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+            .snapshot-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .dash-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Master Dashboard</h1>
+        <p class="muted">Quick snapshots + detailed charts for the last 30 days of active users.</p>
+        <div class="top-bar">
+            <div id="last-updated" class="stamp">Last updated: --</div>
+            <button id="refresh-btn" type="button" class="btn-refresh">Refresh now</button>
+        </div>
+        <h2 class="section-title">Stats Dash</h2>
+        <section id="top-summary" class="top-summary"></section>
+        <section class="geo-card">
+            <div class="geo-head">
+                <div>
+                    <h2 class="geo-title">Realtime Geo</h2>
+                    <p class="geo-note">Single-window live country map from the GA4 Realtime API. Use the realtime link to open Google's full overview for one site.</p>
+                </div>
+                <div class="geo-controls">
+                    <label class="geo-label" for="geo-site-select">Site View</label>
+                    <select id="geo-site-select" class="geo-select"></select>
+                    <span id="geo-open-link-slot"></span>
+                </div>
+            </div>
+            <div id="geo-map" class="geo-map">
+                <div class="geo-empty">Realtime map will appear after data loads.</div>
+            </div>
+            <div id="geo-country-list" class="geo-country-list"></div>
+        </section>
+        <section id="snapshots" class="snapshot-grid"></section>
+        <div class="dash-actions">
+            <button id="open-issues-btn" type="button" class="dash-btn">Issue Details (<span id="issue-count">0</span>)</button>
+            <button id="open-charts-btn" type="button" class="dash-btn">Detailed Charts (<span id="chart-count">0</span>)</button>
+        </div>
+        <div id="messages"></div>
+
+        <section id="issues-section" class="detail-section">
+            <button id="issues-toggle" type="button" class="section-toggle" aria-expanded="false">
+                <span>Issue Details</span>
+                <span class="toggle-state">Show</span>
+            </button>
+            <div id="issues-content" class="section-content is-collapsed">
+                <section id="issue-details" class="issue-list"></section>
+            </div>
+        </section>
+
+        <section id="charts-section" class="detail-section">
+            <button id="charts-toggle" type="button" class="section-toggle" aria-expanded="false">
+                <span>Detailed Charts</span>
+                <span class="toggle-state">Show</span>
+            </button>
+            <div id="charts-content" class="section-content is-collapsed">
+                <div id="charts"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const AUTO_REFRESH_MS = 5 * 60 * 1000;
+        const GEO_COMBINED_KEY = "__combined__";
+        const chartInstances = [];
+        let geoLoaderPromise = null;
+        let geoSelectedKey = GEO_COMBINED_KEY;
+        let isLoading = false;
+
+        function setSectionOpen(sectionKey, isOpen) {
+            const content = document.getElementById(`${sectionKey}-content`);
+            const toggle = document.getElementById(`${sectionKey}-toggle`);
+            if (!content || !toggle) return;
+
+            content.classList.toggle("is-collapsed", !isOpen);
+            toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+
+            const state = toggle.querySelector(".toggle-state");
+            if (state) {
+                state.textContent = isOpen ? "Hide" : "Show";
+            }
+
+            if (isOpen) {
+                setTimeout(() => {
+                    chartInstances.forEach((chart) => chart.resize());
+                }, 220);
+            }
+        }
+
+        function toggleSection(sectionKey) {
+            const content = document.getElementById(`${sectionKey}-content`);
+            if (!content) return;
+            const shouldOpen = content.classList.contains("is-collapsed");
+            setSectionOpen(sectionKey, shouldOpen);
+        }
+
+        function openSectionAndScroll(sectionKey, targetId = "") {
+            setSectionOpen(sectionKey, true);
+            const target = targetId
+                ? document.getElementById(targetId)
+                : document.getElementById(`${sectionKey}-section`);
+            if (target) {
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        }
+
+        function addError(message) {
+            const messages = document.getElementById("messages");
+            const div = document.createElement("div");
+            div.className = "error";
+            div.textContent = message;
+            messages.appendChild(div);
+        }
+
+        function formatNumber(value) {
+            return Number(value || 0).toLocaleString("en-US");
+        }
+
+        function formatPercent(value) {
+            return `${Number(value || 0).toFixed(1)}%`;
+        }
+
+        function sumLast(values, days) {
+            const list = Array.isArray(values) ? values : [];
+            if (!list.length) return 0;
+            const start = Math.max(0, list.length - days);
+            return list.slice(start).reduce((acc, v) => acc + Number(v || 0), 0);
+        }
+
+        function formatGeneratedAt(isoString) {
+            if (!isoString) return "Last updated: --";
+            const date = new Date(isoString);
+            if (Number.isNaN(date.getTime())) return "Last updated: --";
+            const pretty = date.toLocaleString("en-US", {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                second: "2-digit"
+            });
+            return `Last updated: ${pretty}`;
+        }
+
+        function getRealtimeValue(meta) {
+            if (!meta || meta.realtime_active_users === undefined || meta.realtime_active_users === null) {
+                return null;
+            }
+            return Number(meta.realtime_active_users);
+        }
+
+        function getSeoMeta(meta) {
+            return {
+                organic7d: Number(meta && meta.organic_sessions_7d ? meta.organic_sessions_7d : 0),
+                organic30d: Number(meta && meta.organic_sessions_30d ? meta.organic_sessions_30d : 0),
+                organicShare30d: Number(meta && meta.organic_share_30d ? meta.organic_share_30d : 0),
+                searchSanity: String(meta && meta.search_sanity ? meta.search_sanity : "unknown"),
+                robots: (meta && meta.robots) || { status: "unknown", has_sitemap: false, robots_url: "", recommendation: "" }
+            };
+        }
+
+        function robotsStatusLabel(status) {
+            if (status === "ok") return "OK";
+            if (status === "blocked") return "Blocked";
+            if (status === "missing") return "Missing";
+            if (status === "error") return "Error";
+            return "Unknown";
+        }
+
+        function clearDashboard() {
+            while (chartInstances.length) {
+                const chart = chartInstances.pop();
+                chart.destroy();
+            }
+            document.getElementById("messages").innerHTML = "";
+            document.getElementById("geo-map").innerHTML = '<div class="geo-empty">Realtime map will appear after data loads.</div>';
+            document.getElementById("geo-country-list").innerHTML = "";
+            document.getElementById("geo-open-link-slot").innerHTML = "";
+            document.getElementById("issue-details").innerHTML = "";
+            document.getElementById("snapshots").innerHTML = "";
+            document.getElementById("charts").innerHTML = "";
+            document.getElementById("top-summary").innerHTML = "";
+            document.getElementById("issue-count").textContent = "0";
+            document.getElementById("chart-count").textContent = "0";
+        }
+
+        function domainFromString(value) {
+            if (!value || typeof value !== "string") return "";
+            let host = value.trim().toLowerCase();
+            host = host.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+            return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) ? host : "";
+        }
+
+        function initialsFromName(name) {
+            const parts = String(name || "")
+                .replace(/[^a-zA-Z0-9 ]+/g, " ")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+            if (parts.length === 0) return "?";
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+        }
+
+        function getLogoUrl(siteName, meta) {
+            if (meta && meta.logo_url) return meta.logo_url;
+            const explicitDomain = domainFromString(meta && meta.domain ? meta.domain : "");
+            const derivedDomain = domainFromString(siteName);
+            const domain = explicitDomain || derivedDomain;
+            if (!domain) return "";
+            return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+        }
+
+        function createLogo(siteName, meta) {
+            const wrap = document.createElement("span");
+            wrap.className = "logo-wrap";
+
+            const fallback = document.createElement("span");
+            fallback.className = "logo-fallback";
+            fallback.textContent = initialsFromName(siteName);
+            wrap.appendChild(fallback);
+
+            const logoUrl = getLogoUrl(siteName, meta || {});
+            if (logoUrl) {
+                const img = document.createElement("img");
+                img.src = logoUrl;
+                img.alt = `${siteName} logo`;
+                img.onload = () => {
+                    fallback.style.display = "none";
+                };
+                img.onerror = () => {
+                    img.remove();
+                    fallback.style.display = "inline";
+                };
+                wrap.appendChild(img);
+            }
+
+            return wrap;
+        }
+
+        function createExternalLink(url, text, className = "ga-link") {
+            if (!url) return null;
+            const link = document.createElement("a");
+            link.className = className;
+            link.href = String(url);
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = text;
+            return link;
+        }
+
+        function createDetailButton(text, onClick) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "ga-link detail-link-btn";
+            button.textContent = text;
+            button.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClick();
+            });
+            return button;
+        }
+
+        function createGaLink(meta) {
+            const url = meta && meta.analytics_url ? String(meta.analytics_url) : "";
+            return createExternalLink(url, "Open in GA4");
+        }
+
+        function createRealtimeLink(meta) {
+            const url = meta && meta.realtime_url ? String(meta.realtime_url) : "";
+            return createExternalLink(url, "Realtime GA4");
+        }
+
+        function createRobotsLink(meta) {
+            const url = meta && meta.robots && meta.robots.robots_url ? String(meta.robots.robots_url) : "";
+            return createExternalLink(url, "robots.txt");
+        }
+
+        function getRealtimeCountries(meta) {
+            if (!meta || !Array.isArray(meta.realtime_countries)) return [];
+            return meta.realtime_countries
+                .map((item) => ({
+                    country: String(item.country || "").trim(),
+                    activeUsers: Number(item.active_users || 0)
+                }))
+                .filter((item) => item.country && item.activeUsers > 0);
+        }
+
+        function buildGeoDatasets(payload) {
+            const datasets = {};
+            const combined = payload && payload.combined ? payload.combined : {};
+            datasets[GEO_COMBINED_KEY] = {
+                label: "All Sites",
+                realtimeUrl: "",
+                countries: Array.isArray(combined.realtime_countries)
+                    ? combined.realtime_countries.map((item) => ({
+                        country: String(item.country || "").trim(),
+                        activeUsers: Number(item.active_users || 0)
+                    })).filter((item) => item.country && item.activeUsers > 0)
+                    : []
+            };
+
+            Object.entries(payload && payload.sites ? payload.sites : {}).forEach(([siteName, siteData]) => {
+                const meta = siteData && siteData.meta ? siteData.meta : {};
+                datasets[`site:${siteName}`] = {
+                    label: siteName,
+                    realtimeUrl: meta && meta.realtime_url ? String(meta.realtime_url) : "",
+                    countries: getRealtimeCountries(meta)
+                };
+            });
+
+            return datasets;
+        }
+
+        function renderGeoCountryList(countries) {
+            const list = document.getElementById("geo-country-list");
+            list.innerHTML = "";
+
+            if (!Array.isArray(countries) || countries.length === 0) {
+                const empty = document.createElement("div");
+                empty.className = "geo-country-card";
+                empty.innerHTML = '<div class="geo-country-name">Realtime</div><div class="geo-country-value">No live country activity</div>';
+                list.appendChild(empty);
+                return;
+            }
+
+            countries.slice(0, 8).forEach((item) => {
+                const card = document.createElement("div");
+                card.className = "geo-country-card";
+                card.innerHTML = `
+                    <div class="geo-country-name">${item.country}</div>
+                    <div class="geo-country-value">${formatNumber(item.activeUsers)}</div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function ensureGeoChartsLoaded() {
+            if (geoLoaderPromise) return geoLoaderPromise;
+
+            geoLoaderPromise = new Promise((resolve, reject) => {
+                if (!window.google || !window.google.charts) {
+                    reject(new Error("Google Charts loader unavailable."));
+                    return;
+                }
+
+                let settled = false;
+                const timer = window.setTimeout(() => {
+                    if (settled) return;
+                    settled = true;
+                    reject(new Error("Geo chart loader timed out."));
+                }, 10000);
+
+                window.google.charts.load("current", { packages: ["geochart"] });
+                window.google.charts.setOnLoadCallback(() => {
+                    if (settled) return;
+                    settled = true;
+                    window.clearTimeout(timer);
+                    resolve();
+                });
+            });
+
+            return geoLoaderPromise;
+        }
+
+        async function renderRealtimeGeo(payload) {
+            const datasets = buildGeoDatasets(payload);
+            const select = document.getElementById("geo-site-select");
+            const map = document.getElementById("geo-map");
+            const linkSlot = document.getElementById("geo-open-link-slot");
+
+            if (!datasets[geoSelectedKey]) {
+                geoSelectedKey = GEO_COMBINED_KEY;
+            }
+
+            select.innerHTML = "";
+            Object.entries(datasets).forEach(([key, dataset]) => {
+                const option = document.createElement("option");
+                option.value = key;
+                option.textContent = dataset.label;
+                select.appendChild(option);
+            });
+            select.value = geoSelectedKey;
+            select.onchange = () => {
+                geoSelectedKey = select.value;
+                void renderRealtimeGeo(payload);
+            };
+
+            const current = datasets[geoSelectedKey] || datasets[GEO_COMBINED_KEY];
+            linkSlot.innerHTML = "";
+            const realtimeLink = createExternalLink(current.realtimeUrl, "Realtime GA4");
+            if (realtimeLink) {
+                linkSlot.appendChild(realtimeLink);
+            }
+
+            renderGeoCountryList(current.countries);
+
+            if (!Array.isArray(current.countries) || current.countries.length === 0) {
+                map.innerHTML = '<div class="geo-empty">No live country activity in the last 30 minutes for this selection.</div>';
+                return;
+            }
+
+            try {
+                await ensureGeoChartsLoaded();
+            } catch (error) {
+                map.innerHTML = `<div class="geo-empty">${error.message}</div>`;
+                return;
+            }
+
+            const rows = [["Country", "Active Users"]];
+            current.countries.forEach((item) => {
+                rows.push([item.country, item.activeUsers]);
+            });
+
+            const dataTable = window.google.visualization.arrayToDataTable(rows);
+            const chart = new window.google.visualization.GeoChart(map);
+            chart.draw(dataTable, {
+                backgroundColor: "transparent",
+                datalessRegionColor: "#132336",
+                defaultColor: "#1f3954",
+                colorAxis: { colors: ["#224a71", "#54a8ff", "#2ed3b7"] },
+                legend: "none",
+                tooltip: {
+                    textStyle: { color: "#08111c", fontName: "Arial" }
+                },
+                keepAspectRatio: true
+            });
+        }
+
+        function normalizeIssueDomain(siteName, meta) {
+            const fromMeta = domainFromString(meta && meta.domain ? meta.domain : "");
+            const fromName = domainFromString(siteName);
+            if (fromMeta) return fromMeta;
+            if (fromName) return fromName;
+            return String(siteName || "Unknown site");
+        }
+
+        function issueRank(severity) {
+            if (severity === "high") return 0;
+            if (severity === "medium") return 1;
+            return 2;
+        }
+
+        function collectIssues(payload) {
+            const issues = [];
+            const sites = payload && payload.sites ? payload.sites : {};
+
+            Object.entries(sites).forEach(([siteName, siteData]) => {
+                const meta = siteData && siteData.meta ? siteData.meta : {};
+                const domain = normalizeIssueDomain(siteName, meta);
+                const analyticsUrl = meta && meta.analytics_url ? String(meta.analytics_url) : "";
+                const robots = meta && meta.robots ? meta.robots : {};
+                const robotsUrl = robots && robots.robots_url ? String(robots.robots_url) : "";
+                const robotsStatus = String(robots && robots.status ? robots.status : "unknown");
+                const searchSanity = String(meta && meta.search_sanity ? meta.search_sanity : "unknown");
+                const organic7d = Number(meta && meta.organic_sessions_7d ? meta.organic_sessions_7d : 0);
+                const organic30d = Number(meta && meta.organic_sessions_30d ? meta.organic_sessions_30d : 0);
+
+                if (siteData && siteData.error) {
+                    issues.push({
+                        severity: "high",
+                        category: "GA4 Data Access",
+                        domain,
+                        summary: String(siteData.error),
+                        fix: "Confirm this Property ID is correct and grant your service-account email Viewer access in GA4 Property Access Management.",
+                        links: [
+                            { text: "Open in GA4", url: analyticsUrl }
+                        ]
+                    });
+                }
+
+                if (meta && meta.organic_error) {
+                    issues.push({
+                        severity: "medium",
+                        category: "SEO Metric Fetch",
+                        domain,
+                        summary: String(meta.organic_error),
+                        fix: "Verify GA4 channel-grouping data is available for this property and retry after a few minutes.",
+                        links: [
+                            { text: "Open in GA4", url: analyticsUrl }
+                        ]
+                    });
+                }
+
+                if (robotsStatus === "blocked") {
+                    issues.push({
+                        severity: "high",
+                        category: "robots.txt",
+                        domain,
+                        summary: "Crawling is blocked for User-agent: *.",
+                        fix: robots && robots.recommendation
+                            ? String(robots.recommendation)
+                            : "Update robots.txt to allow search crawlers for pages you want indexed.",
+                        links: [
+                            { text: "robots.txt", url: robotsUrl },
+                            { text: "Open in GA4", url: analyticsUrl }
+                        ]
+                    });
+                } else if (robotsStatus === "missing") {
+                    issues.push({
+                        severity: "medium",
+                        category: "robots.txt",
+                        domain,
+                        summary: "robots.txt is missing (404).",
+                        fix: robots && robots.recommendation
+                            ? String(robots.recommendation)
+                            : "Create /robots.txt and include a Sitemap: line.",
+                        links: [
+                            { text: "robots.txt", url: robotsUrl }
+                        ]
+                    });
+                } else if (robotsStatus === "error") {
+                    issues.push({
+                        severity: "medium",
+                        category: "robots.txt",
+                        domain,
+                        summary: "robots.txt could not be fetched reliably.",
+                        fix: robots && robots.recommendation
+                            ? String(robots.recommendation)
+                            : "Check DNS/SSL and ensure /robots.txt is publicly accessible.",
+                        links: [
+                            { text: "robots.txt", url: robotsUrl }
+                        ]
+                    });
+                }
+
+                if (robotsStatus === "ok" && !Boolean(robots && robots.has_sitemap)) {
+                    issues.push({
+                        severity: "low",
+                        category: "Sitemap Signal",
+                        domain,
+                        summary: "robots.txt exists but does not list a sitemap.",
+                        fix: "Add `Sitemap: https://yourdomain/sitemap.xml` to robots.txt.",
+                        links: [
+                            { text: "robots.txt", url: robotsUrl }
+                        ]
+                    });
+                }
+
+                if (searchSanity === "none" && organic30d === 0) {
+                    issues.push({
+                        severity: "medium",
+                        category: "Organic Search",
+                        domain,
+                        summary: "No organic sessions detected in the last 30 days.",
+                        fix: "Check indexing in Google Search Console, verify canonical tags, and confirm GA4 traffic-source attribution is collecting correctly.",
+                        links: [
+                            { text: "Open in GA4", url: analyticsUrl }
+                        ]
+                    });
+                } else if (searchSanity === "low" && organic7d === 0) {
+                    issues.push({
+                        severity: "low",
+                        category: "Organic Search",
+                        domain,
+                        summary: "Organic sessions are weak this week.",
+                        fix: "Review top landing pages, update internal links, and monitor Search Console coverage and query trends.",
+                        links: [
+                            { text: "Open in GA4", url: analyticsUrl }
+                        ]
+                    });
+                }
+            });
+
+            issues.sort((a, b) => {
+                const rankDiff = issueRank(a.severity) - issueRank(b.severity);
+                if (rankDiff !== 0) return rankDiff;
+                return String(a.domain).localeCompare(String(b.domain));
+            });
+
+            return issues;
+        }
+
+        function renderIssuePanel(issues) {
+            const panel = document.getElementById("issue-details");
+            panel.innerHTML = "";
+
+            if (!Array.isArray(issues) || issues.length === 0) {
+                const ok = document.createElement("div");
+                ok.className = "issue-empty";
+                ok.textContent = "No active issues detected across connected sites.";
+                panel.appendChild(ok);
+                return;
+            }
+
+            issues.forEach((issue) => {
+                const card = document.createElement("article");
+                const severity = String(issue.severity || "low");
+                card.className = `issue-card ${severity} alert`;
+
+                const top = document.createElement("div");
+                top.className = "issue-top";
+                top.innerHTML = `
+                    <div class="issue-domain">${issue.domain}</div>
+                    <div class="issue-pill-wrap">
+                        <span class="issue-alert-pill">Alert</span>
+                        <span class="issue-badge ${severity}">${severity}</span>
+                    </div>
+                `;
+                card.appendChild(top);
+
+                const meta = document.createElement("div");
+                meta.className = "issue-meta";
+                meta.textContent = `Category: ${issue.category}`;
+                card.appendChild(meta);
+
+                const text = document.createElement("div");
+                text.className = "issue-text";
+                const issueLabel = document.createElement("strong");
+                issueLabel.textContent = "Issue:";
+                text.appendChild(issueLabel);
+                text.appendChild(document.createElement("br"));
+                text.appendChild(document.createTextNode(String(issue.summary || "")));
+                card.appendChild(text);
+
+                const fix = document.createElement("div");
+                fix.className = "issue-fix";
+                const fixLabel = document.createElement("strong");
+                fixLabel.textContent = "Recommended fix:";
+                fix.appendChild(fixLabel);
+                fix.appendChild(document.createElement("br"));
+                fix.appendChild(document.createTextNode(String(issue.fix || "")));
+                card.appendChild(fix);
+
+                const links = document.createElement("div");
+                links.className = "link-row issue-links";
+                const seen = new Set();
+                (issue.links || []).forEach((item) => {
+                    if (!item || !item.url) return;
+                    const key = `${item.text}|${item.url}`;
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    const link = createExternalLink(item.url, item.text);
+                    if (link) links.appendChild(link);
+                });
+                if (links.children.length > 0) {
+                    card.appendChild(links);
+                }
+
+                panel.appendChild(card);
+            });
+        }
+
+        function calcSnapshot(users) {
+            const total30 = sumLast(users, 30);
+            const total7 = sumLast(users, 7);
+            const prev7 = sumLast(users.slice(0, Math.max(0, users.length - 7)), 7);
+            const today = users.length ? Number(users[users.length - 1]) : 0;
+            const delta = prev7 > 0 ? ((total7 - prev7) / prev7) * 100 : null;
+            return { today, total7, total30, delta };
+        }
+
+        function updateStamp(payload) {
+            const stamp = document.getElementById("last-updated");
+            const left = formatGeneratedAt(payload.generated_at);
+            const realtimeNote = payload && payload.data_notes && payload.data_notes.realtime
+                ? payload.data_notes.realtime
+                : "Realtime data may be unavailable.";
+            const seoNote = payload && payload.data_notes && payload.data_notes.seo
+                ? payload.data_notes.seo
+                : "";
+            stamp.innerHTML = `${left}<br>${realtimeNote}${seoNote ? `<br>${seoNote}` : ""}<br>Auto refresh: 5m`;
+        }
+
+        function createSummaryGrid(payload, okSiteCount) {
+            const summary = document.getElementById("top-summary");
+            const combined = payload.combined || { users: [] };
+            const today = combined.users && combined.users.length ? combined.users[combined.users.length - 1] : 0;
+            const liveNow = Number(combined.realtime_active_users || 0);
+            const organic7d = Number(combined.organic_sessions_7d || 0);
+            const organic30d = Number(combined.organic_sessions_30d || 0);
+            const searchedSites = Number(combined.sites_with_organic_7d || 0);
+            const robotsIssues = Number(combined.robots_issues || 0);
+
+            const data = [
+                { label: "Sites Connected", value: okSiteCount },
+                { label: "Live Now (30m)", value: formatNumber(liveNow) },
+                { label: "Combined Today (std)", value: formatNumber(today) },
+                { label: "Organic 7d", value: formatNumber(organic7d) },
+                { label: "Organic 30d", value: formatNumber(organic30d) },
+                { label: "Searched Sites (7d)", value: `${searchedSites}/${okSiteCount || 0}` },
+                { label: "Robots Issues", value: formatNumber(robotsIssues) }
+            ];
+            data.forEach((item) => {
+                const div = document.createElement("div");
+                div.className = "summary-item";
+                div.innerHTML = `<div class="summary-label">${item.label}</div><div class="summary-value">${item.value}</div>`;
+                summary.appendChild(div);
+            });
+        }
+
+        function createSnapshotCard(container, siteName, siteData, index, chartCardId) {
+            const users = siteData.users || [];
+            const snap = calcSnapshot(users);
+            const deltaText = snap.delta === null ? "No prior data" : `${snap.delta >= 0 ? "+" : ""}${snap.delta.toFixed(1)}% vs prior 7d`;
+            const liveValue = getRealtimeValue(siteData.meta || {});
+            const liveDisplay = liveValue === null ? "n/a" : formatNumber(liveValue);
+            const seo = getSeoMeta(siteData.meta || {});
+            const robotsLabel = robotsStatusLabel(seo.robots.status);
+            const card = document.createElement("section");
+            card.className = "snapshot-card";
+
+            const head = document.createElement("div");
+            head.className = "site-head";
+            head.appendChild(createLogo(siteName, siteData.meta || {}));
+            const name = document.createElement("div");
+            name.className = "site-name";
+            name.textContent = siteName;
+            head.appendChild(name);
+            card.appendChild(head);
+
+            const kpis = document.createElement("div");
+            kpis.className = "snapshot-kpis";
+            kpis.innerHTML = `
+                <div class="kpi"><span class="kpi-label">Live 30m</span><div class="kpi-value">${liveDisplay}</div></div>
+                <div class="kpi"><span class="kpi-label">Today (std)</span><div class="kpi-value">${formatNumber(snap.today)}</div></div>
+                <div class="kpi"><span class="kpi-label">Org 7d</span><div class="kpi-value">${formatNumber(seo.organic7d)}</div></div>
+                <div class="kpi"><span class="kpi-label">Org 30d</span><div class="kpi-value">${formatNumber(seo.organic30d)}</div></div>
+            `;
+            card.appendChild(kpis);
+
+            const trend = document.createElement("div");
+            trend.className = "trend-line";
+            trend.textContent = deltaText;
+            card.appendChild(trend);
+
+            const seoLine = document.createElement("div");
+            seoLine.className = "seo-line";
+            seoLine.innerHTML = `SEO: ${seo.searchSanity.toUpperCase()}<br>Organic share: ${formatPercent(seo.organicShare30d)}<br>Robots: ${robotsLabel}<br>Sitemap: ${seo.robots.has_sitemap ? "Yes" : "No"}`;
+            card.appendChild(seoLine);
+
+            const sparkCanvas = document.createElement("canvas");
+            sparkCanvas.id = `spark-${index}`;
+            sparkCanvas.className = "sparkline";
+            card.appendChild(sparkCanvas);
+
+            const footer = document.createElement("div");
+            footer.className = "snapshot-footer";
+            const links = document.createElement("div");
+            links.className = "link-row";
+            const gaLink = createGaLink(siteData.meta || {});
+            const realtimeLink = createRealtimeLink(siteData.meta || {});
+            const robotsLink = createRobotsLink(siteData.meta || {});
+            if (gaLink) links.appendChild(gaLink);
+            if (realtimeLink) links.appendChild(realtimeLink);
+            if (robotsLink) links.appendChild(robotsLink);
+            links.appendChild(createDetailButton("View details", () => {
+                if (chartCardId) {
+                    openSectionAndScroll("charts", chartCardId);
+                } else {
+                    openSectionAndScroll("charts");
+                }
+            }));
+            if (links.children.length > 0) {
+                footer.appendChild(links);
+                card.appendChild(footer);
+            }
+
+            container.appendChild(card);
+            renderSparkline(sparkCanvas.id, siteData.dates || [], users);
+        }
+
+        function createChartCard(container, siteName, siteData, canvasId, chartCardId = "") {
+            const card = document.createElement("section");
+            card.className = "chart-card";
+            if (chartCardId) card.id = chartCardId;
+            const snapshot = calcSnapshot(siteData.users || []);
+            const liveValue = getRealtimeValue(siteData.meta || {});
+            const liveText = liveValue === null ? "Live 30m: n/a" : `Live 30m: ${formatNumber(liveValue)}`;
+            const seo = getSeoMeta(siteData.meta || {});
+            const robotsLabel = robotsStatusLabel(seo.robots.status);
+            card.innerHTML = `
+                <div class="chart-head">
+                    <div class="chart-title">
+                        <span class="logo-slot"></span>
+                        <h2>${siteName}</h2>
+                    </div>
+                    <div class="chart-right">
+                        <div class="chart-meta">${liveText}<br>Today (std): ${formatNumber(snapshot.today)}<br>Org 7d: ${formatNumber(seo.organic7d)}<br>Org 30d: ${formatNumber(seo.organic30d)}<br>Share: ${formatPercent(seo.organicShare30d)}<br>Robots: ${robotsLabel}</div>
+                    </div>
+                </div>
+                <canvas id="${canvasId}"></canvas>
+                <div class="chart-footer"><span class="link-slot"></span></div>
+            `;
+            const slot = card.querySelector(".logo-slot");
+            slot.appendChild(createLogo(siteName, siteData.meta || {}));
+            const linkSlot = card.querySelector(".link-slot");
+            const links = document.createElement("div");
+            links.className = "link-row";
+            const gaLink = createGaLink(siteData.meta || {});
+            const realtimeLink = createRealtimeLink(siteData.meta || {});
+            const robotsLink = createRobotsLink(siteData.meta || {});
+            if (gaLink) links.appendChild(gaLink);
+            if (realtimeLink) links.appendChild(realtimeLink);
+            if (robotsLink) links.appendChild(robotsLink);
+            if (links.children.length > 0) {
+                linkSlot.appendChild(links);
+            }
+            container.appendChild(card);
+        }
+
+        function renderChart(canvasId, labels, data, color, fillColor) {
+            const ctx = document.getElementById(canvasId).getContext("2d");
+            const chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: "Active Users",
+                            data: data,
+                            borderColor: color,
+                            backgroundColor: fillColor,
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            fill: true,
+                            tension: 0.25
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: "#0b1625",
+                            borderColor: "#2c4866",
+                            borderWidth: 1,
+                            titleColor: "#edf4fd",
+                            bodyColor: "#d4e5f8"
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: "#8fa5bf" },
+                            grid: { color: "rgba(143, 165, 191, 0.12)" }
+                        },
+                        y: {
+                            ticks: { color: "#8fa5bf" },
+                            grid: { color: "rgba(143, 165, 191, 0.12)" }
+                        }
+                    }
+                }
+            });
+            chartInstances.push(chart);
+        }
+
+        function renderSparkline(canvasId, labels, data) {
+            const ctx = document.getElementById(canvasId).getContext("2d");
+            const chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            data: data,
+                            borderColor: "#4f87ff",
+                            backgroundColor: "rgba(79, 135, 255, 0.12)",
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.28
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                    scales: { x: { display: false }, y: { display: false } }
+                }
+            });
+            chartInstances.push(chart);
+        }
+
+        function renderDashboard(payload) {
+            const snapshots = document.getElementById("snapshots");
+            const charts = document.getElementById("charts");
+
+            updateStamp(payload);
+            void renderRealtimeGeo(payload);
+
+            if (payload.error) {
+                addError(payload.error);
+            }
+
+            const issues = collectIssues(payload);
+            renderIssuePanel(issues);
+
+            let okSiteCount = 0;
+            let chartCount = 0;
+            const combined = payload.combined || { dates: [], users: [] };
+            if (combined.dates.length > 0) {
+                const combinedCard = document.createElement("section");
+                combinedCard.className = "chart-card";
+                combinedCard.id = "combined-chart-card";
+                const combinedLive = Number(combined.realtime_active_users || 0);
+                const combinedOrganic7 = Number(combined.organic_sessions_7d || 0);
+                const combinedOrganic30 = Number(combined.organic_sessions_30d || 0);
+                const robotsIssues = Number(combined.robots_issues || 0);
+                combinedCard.innerHTML = `
+                    <div class="chart-head">
+                        <div class="chart-title">
+                            <span class="logo-wrap"><span class="logo-fallback">ALL</span></span>
+                            <h2>Total Combined Traffic</h2>
+                        </div>
+                        <div class="chart-meta">Live 30m: ${formatNumber(combinedLive)}<br>Today (std): ${formatNumber(combined.users[combined.users.length - 1] || 0)}<br>Org 7d: ${formatNumber(combinedOrganic7)}<br>Org 30d: ${formatNumber(combinedOrganic30)}<br>Robots issues: ${formatNumber(robotsIssues)}</div>
+                    </div>
+                    <canvas id="combined-chart"></canvas>
+                `;
+                charts.appendChild(combinedCard);
+                renderChart(
+                    "combined-chart",
+                    combined.dates,
+                    combined.users,
+                    "var(--line-combined)",
+                    "var(--line-combined-fill)"
+                );
+                chartCount += 1;
+            }
+
+            const sites = payload.sites || {};
+            Object.entries(sites).forEach(([siteName, siteData], index) => {
+                if (siteData.error) {
+                    addError(`Error for ${siteName}: ${siteData.error}`);
+                    return;
+                }
+                okSiteCount += 1;
+                const canvasId = `detail-site-chart-${index}`;
+                const chartCardId = `site-chart-card-${index}`;
+                createSnapshotCard(snapshots, siteName, siteData, index, chartCardId);
+                createChartCard(charts, siteName, siteData, canvasId, chartCardId);
+                renderChart(
+                    canvasId,
+                    siteData.dates || [],
+                    siteData.users || [],
+                    "var(--line)",
+                    "var(--line-fill)"
+                );
+                chartCount += 1;
+            });
+
+            createSummaryGrid(payload, okSiteCount);
+            document.getElementById("issue-count").textContent = String(issues.length);
+            document.getElementById("chart-count").textContent = String(chartCount);
+        }
+
+        async function loadData(forceRefresh = false) {
+            if (isLoading) return;
+            isLoading = true;
+            const button = document.getElementById("refresh-btn");
+            button.disabled = true;
+            button.textContent = forceRefresh ? "Refreshing (live checks)..." : "Refreshing...";
+            clearDashboard();
+            try {
+                const url = forceRefresh
+                    ? `/api/stats?ts=${Date.now()}&force=1`
+                    : `/api/stats?ts=${Date.now()}`;
+                const response = await fetch(url, { cache: "no-store" });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const payload = await response.json();
+                renderDashboard(payload);
+            } catch (error) {
+                addError(`Failed to load analytics data: ${error.message}`);
+            } finally {
+                button.disabled = false;
+                button.textContent = "Refresh now";
+                isLoading = false;
+            }
+        }
+
+        document.getElementById("refresh-btn").addEventListener("click", () => {
+            void loadData(true);
+        });
+        document.getElementById("issues-toggle").addEventListener("click", () => {
+            toggleSection("issues");
+        });
+        document.getElementById("charts-toggle").addEventListener("click", () => {
+            toggleSection("charts");
+        });
+        document.getElementById("open-issues-btn").addEventListener("click", () => {
+            openSectionAndScroll("issues");
+        });
+        document.getElementById("open-charts-btn").addEventListener("click", () => {
+            openSectionAndScroll("charts");
+        });
+
+        void loadData();
+        setInterval(() => {
+            void loadData();
+        }, AUTO_REFRESH_MS);
+    </script>
+</body>
+</html>

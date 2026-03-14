@@ -1,0 +1,13 @@
+{
+  "www.example.com": "123456789",
+  "Store Dashboard": {
+    "property_id": "987654321",
+    "domain": "store.example.com",
+    "account_id": "270069835"
+  },
+  "Portfolio": {
+    "property_id": "456789123",
+    "logo_url": "https://example.com/path/to/logo.png",
+    "realtime_url": "https://analytics.google.com/analytics/web/#/a270069835p456789123/realtime/overview?params=_u..nav%3Dmaui"
+  }
+}

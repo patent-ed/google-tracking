@@ -1,0 +1,9 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+*.log
+
+# Local secrets/config
+credentials.json
+config/sites.json
